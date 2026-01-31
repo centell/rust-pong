@@ -1,11 +1,7 @@
-use macroquad::prelude::*;
+mod paddle;
 
-struct Paddle {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-}
+use macroquad::prelude::*;
+use paddle::Paddle;
 
 struct Ball {
     x: f32,
@@ -36,7 +32,7 @@ async fn main() {
     };
 
     let mut enemy_paddle = Paddle {
-        x: screen_width() - 50.0 - 20.0,
+        x: 0.0,
         y: 200.0,
         width: 20.0,
         height: 100.0,
@@ -57,36 +53,28 @@ async fn main() {
                 /* Paddle */
                 // 키 입력 처리
                 if is_key_down(KeyCode::W) {
-                    paddle.y -= 5.0;
+                    paddle.move_up(5.0);
                 }
                 if is_key_down(KeyCode::S) {
-                    paddle.y += 5.0;
+                    paddle.move_down(5.0);
                 }
 
                 // 경계 체크
-                if paddle.y < 0.0 {
-                    paddle.y = 0.0;
-                }
-                if paddle.y > screen_height() - paddle.height {
-                    paddle.y = screen_height() - paddle.height;
-                }
+                paddle.clamp_to_screen();
+
+                // 적 패들 x 위치 (화면 크기에 맞춤)
+                enemy_paddle.x = screen_width() - 50.0 - enemy_paddle.width;
 
                 // 적 패들 이동
-                let enemy_center = enemy_paddle.y + enemy_paddle.height / 2.0;
-                if ball.y < enemy_center {
-                    enemy_paddle.y -= 3.0; // 위로
+                if ball.y < enemy_paddle.center_y() {
+                    enemy_paddle.move_up(3.0);
                 }
-                if ball.y > enemy_center {
-                    enemy_paddle.y += 3.0; // 아래로
+                if ball.y > enemy_paddle.center_y() {
+                    enemy_paddle.move_down(3.0);
                 }
-
+ㅈ
                 // enemy paddle 경계 체크
-                if enemy_paddle.y < 0.0 {
-                    enemy_paddle.y = 0.0;
-                }
-                if enemy_paddle.y > screen_height() - enemy_paddle.height {
-                    enemy_paddle.y = screen_height() - enemy_paddle.height
-                }
+                enemy_paddle.clamp_to_screen();
 
                 /* ball */
                 ball.x += ball.vx;
@@ -100,6 +88,28 @@ async fn main() {
                 if ball.y + ball.radius > screen_height() {
                     ball.y = screen_height() - ball.radius;
                     ball.vy = -ball.vy;
+                }
+
+                // 충돌
+                // 패들과 충돌 체크
+                if ball.x - ball.radius < paddle.x + paddle.width   // 공 왼쪽이 패들 오른쪽에 닿음
+                    && ball.x > paddle.x                             // 공이 패들 왼쪽을 지나치진 않음
+                    && ball.y > paddle.y                             // 공이 패들 위쪽보다 아래
+                    && ball.y < paddle.y + paddle.height
+                // 공이 패들 아래쪽보다 위
+                {
+                    ball.x = paddle.x + paddle.width + ball.radius; // 공 위치 보정
+                    ball.vx = -ball.vx; // 반사
+                }
+
+                // 적 패들과 충돌 체크
+                if ball.x + ball.radius > enemy_paddle.x              // 공 오른쪽이 패들 왼쪽에 닿음
+                    && ball.x < enemy_paddle.x + enemy_paddle.width   // 공이 패들 오른쪽을 지나치진 않음
+                    && ball.y > enemy_paddle.y                        // 공이 패들 범위 안에 있음 (세로)
+                    && ball.y < enemy_paddle.y + enemy_paddle.height
+                {
+                    ball.x = enemy_paddle.x - ball.radius; // 공 위치 보정
+                    ball.vx = -ball.vx; // 반사
                 }
 
                 // 왼쪽 벽: 상대 득점
@@ -136,36 +146,8 @@ async fn main() {
                     ball.vy = rand::gen_range(-3.0f32, 3.0f32);
                 }
 
-                // 충돌
-                // 패들과 충돌 체크
-                if ball.x - ball.radius < paddle.x + paddle.width   // 공 왼쪽이 패들 오른쪽에 닿음
-                    && ball.x > paddle.x                             // 공이 패들 왼쪽을 지나치진 않음
-                    && ball.y > paddle.y                             // 공이 패들 위쪽보다 아래
-                    && ball.y < paddle.y + paddle.height
-                // 공이 패들 아래쪽보다 위
-                {
-                    ball.x = paddle.x + paddle.width + ball.radius; // 공 위치 보정
-                    ball.vx = -ball.vx; // 반사
-                }
-
-                // 적 패들과 충돌 체크
-                if ball.x + ball.radius > enemy_paddle.x              // 공 오른쪽이 패들 왼쪽에 닿음
-                    && ball.x < enemy_paddle.x + enemy_paddle.width   // 공이 패들 오른쪽을 지나치진 않음
-                    && ball.y > enemy_paddle.y                        // 공이 패들 범위 안에 있음 (세로)
-                    && ball.y < enemy_paddle.y + enemy_paddle.height
-                {
-                    ball.x = enemy_paddle.x - ball.radius; // 공 위치 보정
-                    ball.vx = -ball.vx; // 반사
-                }
-
-                draw_rectangle(paddle.x, paddle.y, paddle.width, paddle.height, WHITE);
-                draw_rectangle(
-                    enemy_paddle.x,
-                    enemy_paddle.y,
-                    enemy_paddle.width,
-                    enemy_paddle.height,
-                    WHITE,
-                );
+                paddle.draw();
+                enemy_paddle.draw();
                 draw_circle(ball.x, ball.y, ball.radius, YELLOW);
 
                 // 점수 표시
