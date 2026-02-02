@@ -26,16 +26,17 @@ impl Ball {
         self.vy = -self.vy;
     }
 
-    pub fn reset(&mut self, x: f32, y: f32) {
-        self.x = x;
-        self.y = y;
+    pub fn reset(&mut self) {
+        self.x = screen_width() / 2.0;
+        self.y = screen_height() / 2.0;
         self.vx = if rand::gen_range(0, 2) == 0 {
             4.0
         } else {
             -4.0
         };
-        self.vy = rand::gen_range(-3.0f32, 3.0f32);
+        self.vy = rand::gen_range(-3.0f32, 3.0f32)
     }
+
     pub fn y_wall_bounce(&mut self) {
         if self.y - self.radius < 0.0 {
             self.y = self.radius;

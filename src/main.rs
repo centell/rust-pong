@@ -1,11 +1,13 @@
 mod ball;
-mod paddle;
 mod collision;
+mod config;
+mod paddle;
 
 use ball::Ball;
+use collision::check_ball_paddle;
+use config::*;
 use macroquad::prelude::*;
 use paddle::Paddle;
-use collision::check_ball_paddle;
 
 enum GameState {
     Playing,
@@ -21,38 +23,46 @@ async fn main() {
     let mut enemy_score = 0;
 
     let mut paddle = Paddle {
-        x: 50.0,
-        y: 200.0,
-        width: 20.0,
-        height: 100.0,
+        x: PADDLE_MARGIN,
+        y: PADDLE_INITIAL_Y,
+        width: PADDLE_WIDTH,
+        height: PADDLE_HEIGHT,
     };
 
     let mut enemy_paddle = Paddle {
         x: 0.0,
-        y: 200.0,
-        width: 20.0,
-        height: 100.0,
+        y: PADDLE_INITIAL_Y,
+        width: PADDLE_WIDTH,
+        height: PADDLE_HEIGHT,
     };
 
     let mut ball = Ball {
-        x: 400.0, // 화면 중앙쯤
-        y: 300.0,
-        radius: 10.0,
-        vx: 4.0, // 오른쪽으로 이동
-        vy: 3.0, // 아래로 이동
+        x: 0.0,
+        y: 0.0,
+        radius: BALL_RADIUS,
+        vx: BALL_SPEED_X,
+        vy: BALL_SPEED_Y,
     };
+
+    let mut initialized = false;
 
     loop {
         clear_background(BLACK);
         match game_state {
             GameState::Playing => {
+                // 첫 프레임에서 초기화
+                if !initialized {
+                    ball.reset();
+                    initialized = true;
+                }
+
                 /* Paddle */
                 // 키 입력 처리
                 if is_key_down(KeyCode::W) {
-                    paddle.move_up(5.0);
+                    paddle.move_up(PLAYER_SPEED);
                 }
                 if is_key_down(KeyCode::S) {
-                    paddle.move_down(5.0);
+                    paddle.move_down(PLAYER_SPEED);
                 }
 
                 // 경계 체크
@@ -63,10 +73,10 @@ async fn main() {
 
                 // 적 패들 이동
                 if ball.y < enemy_paddle.center_y() {
-                    enemy_paddle.move_up(3.0);
+                    enemy_paddle.move_up(ENEMY_SPEED);
                 }
                 if ball.y > enemy_paddle.center_y() {
-                    enemy_paddle.move_down(3.0);
+                    enemy_paddle.move_down(ENEMY_SPEED);
                 }
 
                 // enemy paddle 경계 체크
@@ -88,8 +98,7 @@ async fn main() {
                 }
 
                 // 적 패들과 충돌 체크
-                if check_ball_paddle(&ball, &enemy_paddle)
-                {
+                if check_ball_paddle(&ball, &enemy_paddle) {
                     ball.x = enemy_paddle.x - ball.radius; // 공 위치 보정
                     ball.bounce_x(); // 반사
                 }
@@ -97,7 +106,7 @@ async fn main() {
                 // 왼쪽 벽: 상대 득점
                 if ball.x - ball.radius < 0.0 {
                     enemy_score += 1;
-                    if enemy_score >= 5 {
+                    if enemy_score >= WIN_SCORE {
                         game_state = GameState::GameOver;
                         winner = String::from("Enemy");
                     }
@@ -114,11 +123,11 @@ async fn main() {
                 // 오른쪽 벽: 플레이어 득점
                 if ball.x + ball.radius > screen_width() {
                     player_score += 1;
-                    if player_score >= 5 {
+                    if player_score >= WIN_SCORE {
                         game_state = GameState::GameOver;
                         winner = String::from("Player");
                     }
-                    ball.reset(400.0, 300.0);
+                    ball.reset();
                 }
 
                 paddle.draw();
