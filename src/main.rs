@@ -1,15 +1,11 @@
+mod ball;
 mod paddle;
+mod collision;
 
+use ball::Ball;
 use macroquad::prelude::*;
 use paddle::Paddle;
-
-struct Ball {
-    x: f32,
-    y: f32,
-    radius: f32,
-    vx: f32, // x 방향 속도 (velocity x)
-    vy: f32, // y 방향 속도 (velocity y)
-}
+use collision::check_ball_paddle;
 
 enum GameState {
     Playing,
@@ -72,44 +68,30 @@ async fn main() {
                 if ball.y > enemy_paddle.center_y() {
                     enemy_paddle.move_down(3.0);
                 }
-ㅈ
+
                 // enemy paddle 경계 체크
                 enemy_paddle.clamp_to_screen();
 
                 /* ball */
-                ball.x += ball.vx;
-                ball.y += ball.vy;
+                ball.update();
 
                 // 위/아래 벽 반사
-                if ball.y - ball.radius < 0.0 {
-                    ball.y = ball.radius;
-                    ball.vy = -ball.vy;
-                }
-                if ball.y + ball.radius > screen_height() {
-                    ball.y = screen_height() - ball.radius;
-                    ball.vy = -ball.vy;
-                }
+                ball.y_wall_bounce();
 
                 // 충돌
                 // 패들과 충돌 체크
-                if ball.x - ball.radius < paddle.x + paddle.width   // 공 왼쪽이 패들 오른쪽에 닿음
-                    && ball.x > paddle.x                             // 공이 패들 왼쪽을 지나치진 않음
-                    && ball.y > paddle.y                             // 공이 패들 위쪽보다 아래
-                    && ball.y < paddle.y + paddle.height
+                if check_ball_paddle(&ball, &paddle)
                 // 공이 패들 아래쪽보다 위
                 {
                     ball.x = paddle.x + paddle.width + ball.radius; // 공 위치 보정
-                    ball.vx = -ball.vx; // 반사
+                    ball.bounce_x(); // 반사
                 }
 
                 // 적 패들과 충돌 체크
-                if ball.x + ball.radius > enemy_paddle.x              // 공 오른쪽이 패들 왼쪽에 닿음
-                    && ball.x < enemy_paddle.x + enemy_paddle.width   // 공이 패들 오른쪽을 지나치진 않음
-                    && ball.y > enemy_paddle.y                        // 공이 패들 범위 안에 있음 (세로)
-                    && ball.y < enemy_paddle.y + enemy_paddle.height
+                if check_ball_paddle(&ball, &enemy_paddle)
                 {
                     ball.x = enemy_paddle.x - ball.radius; // 공 위치 보정
-                    ball.vx = -ball.vx; // 반사
+                    ball.bounce_x(); // 반사
                 }
 
                 // 왼쪽 벽: 상대 득점
@@ -136,19 +118,12 @@ async fn main() {
                         game_state = GameState::GameOver;
                         winner = String::from("Player");
                     }
-                    ball.x = 400.0;
-                    ball.y = 300.0;
-                    ball.vx = if rand::gen_range(0, 2) == 0 {
-                        4.0
-                    } else {
-                        -4.0
-                    };
-                    ball.vy = rand::gen_range(-3.0f32, 3.0f32);
+                    ball.reset(400.0, 300.0);
                 }
 
                 paddle.draw();
                 enemy_paddle.draw();
-                draw_circle(ball.x, ball.y, ball.radius, YELLOW);
+                ball.draw();
 
                 // 점수 표시
                 draw_text(
